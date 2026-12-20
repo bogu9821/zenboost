@@ -118,31 +118,27 @@ namespace zenboost
 				}
 			}
 
+			template<std::size_t LeftArgumentsToPop, typename... Args>
+			static __forceinline void call(Args&&... args)
+			{
+				if constexpr (LeftArgumentsToPop)
+				{
+					using Arg = std::decay_t<std::tuple_element_t<LeftArgumentsToPop - 1, typename CallableInfo::ArgTypes>>;
+					Call<LeftArgumentsToPop - 1>(GetData<Arg>(), std::forward<Args>(args)...);
+				}
+				else if constexpr (CallableInfo::HasReturn)
+				{
+					::ZENGIN_NAMESPACE::zCParser::cur_parser->SetReturn(callable(std::forward<Args>(args)...));
+				}
+				else
+				{
+					callable(std::forward<Args>(args)...);
+				}
+			}
+
 			static int __cdecl definition()
 			{
-				using namespace ZENGIN_NAMESPACE;
-				[currentParser = scripts::Parser::cur_parser] <std::size_t... Is>(std::index_sequence<Is...>) [[msvc::forceinline]]
-				{
-					if constexpr (!CallableInfo::s_returnValue)
-					{
-						[[msvc::flatten]]
-						Callable(detail::stack_pop_data<std::decay_t<std::tuple_element_t<Is, CallableInfo::ArgumentTypes>>>(*currentParser)...);
-						
-					}
-					else
-					{
-						using ReturnDecay = std::decay_t<ReturnType>;
-						decltype(auto) returnValue = detail::get_external_return_buffer<ReturnDecay, PerParserInstance>();
-						{
-							[[msvc::flatten]]
-							returnValue = Callable(detail::stack_pop_data<std::decay_t<std::tuple_element_t<Is, CallableInfo::ArgumentTypes>>>(*currentParser)...);
-						}
-						currentParser->SetReturn(returnValue);
-					}
-
-
-				}(std::make_index_sequence<CallableInfo::s_argumentNum>());
-
+				call<CallableInfo::s_argumentNum>();
 				return 0;
 			}
 
